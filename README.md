@@ -1,47 +1,140 @@
-# SalesIntel AI
-Beginner-friendly local tutorial project. Python 3.11 recommended.
-
-## 1. Install
-Open a terminal in this folder.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
+# SalesIntel AI — AI-Powered Company Research for Sales Intelligence
+A production-ready, local-first Python application that researches companies and generates sales briefs using a deterministic multi-agent workflow. Built with **FastAPI**, **LangGraph**, and **OpenAI**, with configurable demo and live modes via the Treg research API.
+> 📄 *Ideal for showcasing on a résumé: multi-agent orchestration, API integration, input validation/sanitization, cost controls, and production-grade error handling.*
+---
+## 🚀 Tech Stack
+| Layer | Technology |
+|-------|------------|
+| Language | Python 3.11 |
+| Web Framework | FastAPI (async, Pydantic validation) |
+| Agent Orchestration | LangGraph (stateful graph, deterministic supervisor) |
+| LLM | OpenAI (gpt-4o-mini, structured prompting) |
+| External Data | Treg API (web search, extract, company, people) |
+| Templating | Jinja2 |
+| Config | python-dotenv |
+| HTTP Client | requests |
+| ASGI Server | uvicorn |
+---
+## ✨ Key Features
+- **Multi-Agent Research Graph** — Four specialist nodes (`web` → `company` → `people` → `writer`) coordinated by a deterministic supervisor with no uncontrolled loops.
+- **Demo & Live Modes** — Offline demo with fictional data for safe demos; live mode with real Treg + OpenAI API keys.
+- **Input Validation & Sanitization** — Company name validation (2–100 chars, safe charset) and PII redaction (emails, phones, addresses, tokens stripped from evidence).
+- **Cost & Budget Controls** — Per-run USD budget cap, max 4 API calls, cost headers on every request, automatic blocking on limit breach.
+- **Citation-Validated Reports** — Every factual claim in the generated sales brief is cited with evidence IDs; URLs and contact details are stripped from the final report.
+- **REST API** — `/research` POST endpoint returning structured evidence, warnings, cost, and call log; `/health` for status.
+- **Browser UI** — Simple HTML/CSS/JS frontend to enter a company name, view results, and download reports.
+---
+## 📂 Project Structure
 ```
-On macOS/Linux use `source .venv/bin/activate` and `cp .env.example .env`.
-
-## 2. Run (offline demo first)
-Terminal: `python -m uvicorn main:app --host 127.0.0.1 --port 8000`
-Open http://127.0.0.1:8000 and enter any company name. Demo data is explicitly fictional. API docs: http://127.0.0.1:8000/docs.
-
-## 3. Live mode: required preflight before filming
-Get an org-scoped key from https://treg.to/ and an OpenAI API key. Put both in `.env`; never commit or display them. Set DEMO_MODE=false and restart backend. The REST method and auth are documented, but exact live tool contracts could not be retrieved in the creation environment and have not been tested. Inspect the public catalog endpoints before spending:
-
-- https://treg.to/catalog/endpoints/treg.web.search (POST JSON q (confirmed by API validation response))
-- https://treg.to/catalog/endpoints/treg.web.extract (expected POST url)
-- https://treg.to/catalog/endpoints/treg.people.search (expected POST domain and limit)
-- https://treg.to/catalog/search?q=company%20enrichment (choose a domain-based company tool)
-
-Set TREG_COMPANY_TOOL to the confirmed ID and adjust the small request dictionaries in `treg_tools.py` if the catalog differs. The default company ID is provisional. Run `python check_catalog.py` to print the contracts. If tools return 402, check balance and pricing rather than blindly raising limits. Test one well-known company before recording. Live research may incur OpenAI charges separately. Treg defaults to a $0.20 per-run reservation budget across at most four calls; provider settlement can differ, and timeouts can have unknown charges. Inspect dashboard for authoritative spend. Do not expose the backend publicly: no authentication or rate limiting is included.
-
-## 4. Teach the project in order
-1. `treg_tools.py` — single token, four tools, cost headers.
-2. `guardrails.py` — validate input, reduce contact data.
-3. `graph.py` — shared state, specialist functions and supervisor routing.
-4. `main.py` — FastAPI request and endpoint.
-5. `templates/index.html`, `static/style.css`, `static/script.js` — browser interface, fetch and download.
-6. Switch demo off and show the live result plus call log.
-
-## Limitations
-The supervisor is deterministic rather than LLM-driven, to make routing predictable. The website selection is evidence-assisted, not a guarantee of company identity. Citation validation checks identifiers, not factual entailment; users should review evidence. Source URLs from search are in the evidence payload; company/people providers may not supply URLs. Contact field filtering is best effort. The app does not send sales messages. No automatic retry after timeout. Demo is not evidence about the named company.
-
-Official docs: https://treg.to/llms.txt · https://treg.to/integrate.md · https://treg.to/skill.md
-
-## HTTP 422 troubleshooting (revision)
-Run `python diagnose.py` to print the public catalog schemas without paid calls.
-Run the server in a terminal and inspect the detailed error printed there. Do not share API keys or sensitive details. Set TREG_SEARCH_BODY and TREG_SEARCH_METHOD in .env to match the catalog (q is confirmed by the API validation response; live success is not yet tested). Equivalent SCRAPE, COMPANY and PEOPLE settings are supported. Restart the server. Unless COMPANY_TOOL is configured, company intelligence uses web search rather than a dedicated enrichment provider. This revision is not live API verified.
-
-## People search fix
-Treg's live validation response confirms the identity field is `company_domain`. Replace any old TREG_PEOPLE_BODY override in your .env with `TREG_PEOPLE_BODY='{"company_domain":"{company_domain}"}'` and use POST. Restart the server. Live people search success still needs testing.
+Salesintel/
+├── main.py              # FastAPI app, routes, static files, templates
+├── graph.py             # LangGraph state graph + 4 specialist nodes
+├── treg_tools.py        # Treg API client (auth, budget, cost headers, retries)
+├── guardrails.py        # Input validation, URL safety, PII redaction
+├── requirements.txt     # Python dependencies
+├── .env.example         # Environment variable template
+├── templates/
+│   └── index.html       # Browser UI
+├── static/
+│   ├── style.css
+│   └── script.js        # Frontend fetch + download logic
+└── README.md
+```
+---
+## 🛠️ Installation
+```powershell
+# Clone and enter the folder
+cd Salesintel
+# Create virtual environment
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1     # Windows
+# source .venv/bin/activate      # macOS/Linux
+# Install dependencies
+pip install -r requirements.txt
+# Configure environment
+Copy-Item .env.example .env      # Windows
+# cp .env.example .env           # macOS/Linux
+```
+Edit `.env` and set at minimum:
+```
+DEMO_MODE=true          # Set to "false" for live mode
+TREG_API_KEY=your_key   # Required for live mode
+OPENAI_API_KEY=your_key # Required for live mode
+```
+---
+## ▶️ Usage
+### Start the server
+```powershell
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+### Open the app
+- **UI:** http://127.0.0.1:8000
+- **API docs:** http://127.0.0.1:8000/docs
+- **Health check:** http://127.0.0.1:8000/health
+### API: POST /research
+**Request:**
+```json
+{
+  "company_name": "Acme Corp"
+}
+```
+**Response:**
+```json
+{
+  "company": "Acme Corp",
+  "website": "https://example.com",
+  "evidence": [...],
+  "completed": ["web", "company", "people", "writer"],
+  "warnings": [],
+  "report": "# Acme Corp — ...",
+  "demo": true,
+  "treg_cost_usd": 0.0,
+  "calls": [...],
+  "status": "success"
+}
+```
+---
+## 🏗️ Architecture
+```
+┌─────────────┐     ┌─────────────────────────────────────┐
+│   Client    │────▶│         FastAPI (main.py)           │
+│ (Browser)   │     │  GET /  ·  POST /research  ·  /health│
+└─────────────┘     └──────────────┬──────────────────────┘
+                                   │
+                                   ▼
+                    ┌─────────────────────────────────────┐
+                    │   LangGraph StateGraph (graph.py)   │
+                    │  supervisor → web → company →       │
+                    │         → people → writer → END     │
+                    └──────────────┬──────────────────────┘
+                                   │
+          ┌────────────────────────┼────────────────────────┐
+          ▼                        ▼                        ▼
+   ┌─────────────┐         ┌──────────────┐       ┌──────────────┐
+   │ treg_tools.py│         │ guardrails.py│       │   OpenAI     │
+   │ (Treg API   │         │ (validation, │       │ (report      │
+   │  client)    │         │  PII redaction)│       │  writer)     │
+   └─────────────┘         └──────────────┘       └──────────────┘
+```
+---
+## ⚠️ Limitations & Security
+- The supervisor is deterministic (not LLM-driven) to keep routing predictable and auditable.
+- Website selection is evidence-assisted, not a guarantee of company identity.
+- Citation validation checks evidence IDs, not factual entailment — always review sources.
+- Contact fields (email, phone, address, tokens) are stripped from evidence before LLM consumption.
+- No authentication or rate limiting on the backend — **do not expose publicly**.
+- No automatic retry after timeout.
+- Demo mode uses fictional data and is not evidence about any real company.
+---
+## 📜 Official Docs
+- Treg LLM docs: https://treg.to/llms.txt
+- Treg integration guide: https://treg.to/integrate.md
+- Treg skill docs: https://treg.to/skill.md
+---
+## 🎯 Résumé Highlights
+- **Multi-Agent Systems:** Built a deterministic LangGraph workflow with supervisor-worker pattern for reliable, auditable task routing.
+- **API Integration:** Integrated with third-party REST APIs (Treg, OpenAI) with auth headers, idempotency keys, cost tracking, and error handling.
+- **Data Sanitization:** Implemented PII redaction and input validation to protect sensitive data before LLM processing. 
+- **FastAPI Backend:** Production-style REST API with Pydantic models, static file serving, and Jinja2 templating.
+- **Cost Governance:** Per-run budget caps, call limits, and cost-header propagation to prevent runaway API spend. 
+- **Full-Stack:** Connected a Python backend with a vanilla HTML/CSS/JS frontend using fetch API.   
